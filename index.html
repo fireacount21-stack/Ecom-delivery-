@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ECOM DELIVERY — Field Delivery Partner & Custody Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html5-qrcode for real mobile camera Code 128 + QR scanning -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#060E1F',
+              900: '#0B1936',
+              800: '#122652',
+              700: '#1B3673',
+            },
+            brand: {
+              600: '#1D4ED8',
+              500: '#2563EB',
+              400: '#3B82F6',
+              50: '#EFF6FF',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .loader-spinner {
+      border: 3px solid #E2E8F0;
+      border-top: 3px solid #1D4ED8;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    /* Signature Canvas */
+    #pod-signature-canvas {
+      touch-action: none;
+      background: #FFFFFF;
+    }
+    /* Hide html5-qrcode redundant default banner styling */
+    #camera-reader video {
+      border-radius: 1rem !important;
+      object-fit: cover !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 md:pb-0">
+
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 md:px-0"></div>
+
+  <!-- OFFLINE / SYNC STATUS BANNER -->
+  <div id="network-status-banner" class="hidden bg-amber-600 text-white text-xs font-bold px-4 py-2 text-center flex items-center justify-center gap-2 z-40">
+    <i data-lucide="wifi-off" class="w-4 h-4"></i>
+    <span id="network-status-text">OFFLINE MODE — Scans and parcel status changes are not saved. Reconnect and retry.</span>
+    <span id="offline-queue-badge" class="px-2 py-0.5 rounded bg-black/25 font-mono">0 Queued</span>
+  </div>
+
+  <!-- TOP APPLICATION HEADER -->
+  <header class="sticky top-0 z-30 bg-navy-900 text-white border-b border-navy-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="font-extrabold text-base sm:text-lg tracking-tight leading-none">
+            ECOM <span class="text-blue-400">DELIVERY</span>
+          </div>
+          <div class="text-[10px] font-bold tracking-widest text-blue-200 uppercase mt-0.5">
+            Delivery Partner & Custody Ops
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation (Shown only when Approved) -->
+      <nav id="desktop-partner-nav" class="hidden md:flex items-center gap-1 bg-navy-950/60 p-1 rounded-xl border border-white/10">
+        <button onclick="navigatePartner('dashboard')" data-pnav="dashboard" class="pnav-btn px-3.5 py-2 rounded-lg text-xs font-bold bg-brand-600 text-white">Dashboard</button>
+        <button onclick="navigatePartner('scanner')" data-pnav="scanner" class="pnav-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">Scan & Custody</button>
+        <button onclick="navigatePartner('tasks')" data-pnav="tasks" class="pnav-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">My Route Tasks</button>
+        <button onclick="navigatePartner('cod')" data-pnav="cod" class="pnav-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">COD & Settlement</button>
+        <button onclick="navigatePartner('attendance')" data-pnav="attendance" class="pnav-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">Duty & Alerts</button>
+      </nav>
+
+      <!-- Partner Header Profile & Duty Indicator -->
+      <div class="flex items-center gap-2.5">
+        <div id="header-duty-pill" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold">
+          <span id="header-duty-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span id="header-duty-label">OFF DUTY</span>
+        </div>
+        <button id="header-signout-btn" onclick="handlePartnerSignOut()" class="hidden px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-bold transition">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ==================== GATE 1: GOOGLE SIGN-IN SCREEN ==================== -->
+    <section id="screen-login" class="max-w-md mx-auto mt-8 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl text-center">
+      <div class="w-14 h-14 rounded-2xl bg-navy-900 text-white flex items-center justify-center mx-auto mb-4 shadow-md">
+        <i data-lucide="shield-check" class="w-7 h-7 text-blue-400"></i>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-extrabold uppercase tracking-wider">
+        Authorized Field Personnel Only
+      </span>
+      <h1 class="text-2xl font-extrabold text-navy-900 mt-3">Delivery Partner Sign-In</h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">
+        Sign in with your individual Google account. Shared accounts are prohibited. New partner registrations require Hub Manager or Owner approval before accessing route manifests.
+      </p>
+
+      <button id="partner-google-btn" onclick="signInPartnerWithGoogle()" class="mt-6 w-full py-3.5 px-4 rounded-xl border-2 border-slate-200 hover:border-brand-600 hover:bg-slate-50 font-bold text-sm text-navy-900 flex items-center justify-center gap-3 transition shadow-sm">
+        <svg class="w-5 h-5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
+        </svg>
+        <span>Sign in with Google</span>
+      </button>
+
+      <div class="mt-6 pt-4 border-t border-slate-100 text-[11px] text-slate-400">
+        Connected to ECOM DELIVERY Shared Production Database (<code class="font-mono">lodugamer-ef1c6</code>)
+      </div>
+    </section>
+
+    <!-- ==================== GATE 2: PARTNER REGISTRATION ONBOARDING ==================== -->
+    <section id="screen-register" class="hidden max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="px-2.5 py-1 rounded-full bg-blue-50 text-brand-700 text-[11px] font-extrabold uppercase">Partner Onboarding</span>
+        <span id="reg-uid-badge" class="font-mono text-[10px] text-slate-400">UID: —</span>
+      </div>
+      <h1 class="text-xl font-extrabold text-navy-900">Register Delivery Partner Profile</h1>
+      <p class="text-xs text-slate-500 mt-1">Complete your profile using your Google account. No SMS OTP is used. Your Partner ID is generated from your name, mobile number suffix and account identity. Approval by Hub Manager / Owner is required before work access.</p>
+
+      <form onsubmit="submitPartnerRegistration(event)" class="mt-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Google Account Email (Locked)</label>
+          <input type="email" id="reg-email" readonly class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs font-medium" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Full Legal Name *</label>
+          <input type="text" id="reg-fullname" required maxlength="80" autocomplete="name" placeholder="Enter full name as per ID" oninput="previewPartnerId()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-brand-600" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Auto-generated Partner ID</label>
+            <input type="text" id="reg-emp-id" readonly placeholder="Generated after name & mobile" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 font-mono text-sm uppercase" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Assigned Hub *</label>
+            <select id="reg-hub-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-brand-600"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Mobile Number (+91) *</label>
+          <div class="flex gap-2">
+            <input type="tel" id="reg-mobile" inputmode="numeric" autocomplete="tel-national" maxlength="10" minlength="10" pattern="[6-9][0-9]{9}" required placeholder="10-digit mobile number" oninput="previewPartnerId()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm outline-none focus:border-brand-600" />
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500 bg-blue-50 border border-blue-100 rounded-xl p-3">Google account is used for sign-in. Mobile number is saved as contact information only; it is not SMS-verified in this portal.</p>
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-extrabold text-sm shadow-md transition">
+          Create Partner ID & Submit for Hub Approval
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== GATE 3: ACCOUNT APPROVAL / SUSPENSION STATUS SCREEN ==================== -->
+    <section id="screen-account-status" class="hidden max-w-lg mx-auto mt-6 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl text-center space-y-4">
+      <div id="status-gate-icon" class="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto">
+        <i data-lucide="clock" class="w-8 h-8"></i>
+      </div>
+      <div>
+        <span id="status-gate-badge" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase tracking-wider">PENDING APPROVAL</span>
+        <h1 id="status-gate-title" class="text-xl font-extrabold text-navy-900 mt-3">Awaiting Hub Manager / Owner Authorization</h1>
+        <p id="status-gate-desc" class="text-xs sm:text-sm text-slate-500 mt-2 leading-relaxed">Your registration has been recorded. Login alone does not grant custody or delivery permissions.</p>
+      </div>
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-left text-xs space-y-1.5">
+        <div class="flex justify-between"><span class="text-slate-500">Partner Name:</span><span id="gate-partner-name" class="font-bold text-navy-900">—</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Partner ID:</span><span id="gate-emp-id" class="font-mono font-bold text-navy-900">—</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Assigned Hub:</span><span id="gate-hub-id" class="font-bold text-navy-900">—</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Firebase UID:</span><span id="gate-uid" class="font-mono text-[10px] text-slate-600">—</span></div>
+      </div>
+      <div class="pt-2 flex justify-center gap-3">
+        <button onclick="refreshPartnerApprovalState()" class="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-bold inline-flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Check Approval Status
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== APPROVED PARTNER WORKSPACE ==================== -->
+    <div id="partner-approved-workspace" class="hidden space-y-6">
+
+      <!-- ==================== VIEW 1: PARTNER DASHBOARD ==================== -->
+      <section id="pview-dashboard" class="pview-section space-y-6">
+        <!-- Top Partner Identity & Duty Bar -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+          <div class="flex items-center gap-3.5">
+            <img id="dash-avatar" src="" alt="Partner" class="w-12 h-12 rounded-2xl object-cover bg-navy-900 text-white" />
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 id="dash-partner-name" class="text-lg font-extrabold text-navy-900">Partner Name</h1>
+                <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase">APPROVED</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                <span id="dash-emp-id" class="font-mono font-bold text-slate-700">PARTNER-ID</span>
+                <span>•</span>
+                <span id="dash-hub-name" class="font-semibold text-brand-600">Hub: —</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="dash-duty-toggle-btn" onclick="togglePartnerDutyStatus()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="power" class="w-4 h-4"></i>
+              <span id="dash-duty-btn-text">Start Duty Shift</span>
+            </button>
+            <button onclick="navigatePartner('scanner')" class="px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-extrabold inline-flex items-center gap-2 transition">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+              <span>Open Barcode / QR Scanner</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 8 Key Operational Metric Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Assigned Parcels</div>
+            <div id="kpi-assigned" class="text-2xl font-extrabold text-navy-900 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Active custody total</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Received via OBD</div>
+            <div id="kpi-obd" class="text-2xl font-extrabold text-brand-600 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Hub handover verified</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Pending Pickups</div>
+            <div id="kpi-pickups" class="text-2xl font-extrabold text-indigo-600 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">First-mile tasks</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Out for Delivery</div>
+            <div id="kpi-ofd" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">In active route</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Successfully Delivered</div>
+            <div id="kpi-delivered" class="text-2xl font-extrabold text-emerald-600 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">OTP & POD verified</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Failed Attempts</div>
+            <div id="kpi-failed" class="text-2xl font-extrabold text-rose-600 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Logged with reason</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-semibold text-slate-500">Return to Hub</div>
+            <div id="kpi-rto" class="text-2xl font-extrabold text-slate-700 mt-1">0</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Pending hub check-in</div>
+          </div>
+          <div class="bg-navy-900 text-white rounded-2xl p-4">
+            <div class="text-xs font-semibold text-blue-200">Unsettled COD Cash</div>
+            <div id="kpi-cod-balance" class="font-mono text-2xl font-extrabold text-emerald-400 mt-1">₹0</div>
+            <div id="kpi-cod-status" class="text-[10px] text-slate-300 mt-0.5">Settled</div>
+          </div>
+        </div>
+
+        <!-- Recent Partner Activity Feed -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-extrabold text-navy-900">Recent Custody & Scan Activity</h2>
+            <button onclick="navigatePartner('tasks')" class="text-xs font-bold text-brand-600 hover:underline">View All Route Tasks</button>
+          </div>
+          <div id="dash-recent-activity" class="divide-y divide-slate-100 text-xs">
+            <p class="text-slate-400 py-4 text-center">No parcel scans recorded yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: CAMERA BARCODE/QR SCANNER & OBD HUB HANDOVER ==================== -->
+      <section id="pview-scanner" class="pview-section hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          
+          <!-- Left: Mobile Camera Code 128 + QR Scanner (7 cols) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-navy-900">Shipping Label Scanner</h2>
+                <p class="text-xs text-slate-500">Scans Customer Portal Code 128 barcodes & QR lookup references.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-torch" onclick="toggleCameraFlashlight()" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-navy-900 inline-flex items-center gap-1">
+                  <i data-lucide="flashlight" class="w-3.5 h-3.5 text-amber-500"></i> Flash
+                </button>
+                <button id="btn-switch-camera" onclick="switchScannerCamera()" class="hidden px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-navy-900 inline-flex items-center gap-1">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Flip
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Camera Viewport -->
+            <div class="relative rounded-2xl bg-slate-950 overflow-hidden min-h-[260px] flex flex-col items-center justify-center border border-slate-800">
+              <div id="camera-reader" class="w-full"></div>
+              <div id="camera-placeholder" class="p-8 text-center text-white space-y-3">
+                <div class="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center mx-auto">
+                  <i data-lucide="camera" class="w-6 h-6 text-blue-400"></i>
+                </div>
+                <p class="text-xs text-slate-300 max-w-xs mx-auto">Grant camera permission to scan Code 128 AWB barcodes or QR labels on ECOM DELIVERY packages.</p>
+                <button onclick="startMobileScanner()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-extrabold inline-flex items-center gap-2">
+                  <i data-lucide="scan" class="w-4 h-4"></i> Start Camera Scanner
+                </button>
+              </div>
+            </div>
+
+            <div id="camera-active-controls" class="hidden flex justify-between items-center">
+              <span class="text-xs font-semibold text-emerald-700 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> Scanner Active — Point at Label
+              </span>
+              <button onclick="stopMobileScanner()" class="px-3.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">
+                Stop Camera
+              </button>
+            </div>
+
+            <!-- Manual AWB Fallback Entry -->
+            <form onsubmit="handleManualAwbScan(event)" class="pt-3 border-t border-slate-100 flex gap-2">
+              <input type="text" id="manual-scan-awb" placeholder="Manual AWB Entry (e.g., ECOM2026XXXXXX)"
+                class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-sm uppercase outline-none focus:border-brand-600" required />
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-xs font-bold">
+                Verify AWB
+              </button>
+            </form>
+
+            <!-- Scan Validation Result Box -->
+            <div id="scan-validation-feedback" class="hidden rounded-2xl p-4 border text-xs"></div>
+          </div>
+
+          <!-- Right: OBD (Outbound Delivery / Hub Handover) Custody Ledger (5 cols) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="px-2 py-0.5 rounded bg-navy-900 text-white text-[10px] font-extrabold uppercase">Custody Transfer</span>
+                <h2 class="text-lg font-extrabold text-navy-900 mt-1">OBD Hub Handover Manifests</h2>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-500">Handover is created by Hub Manager</span>
+            </div>
+
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Parcels can only enter your active assignment through a verified Hub Manager OBD handover manifest. Duplicate or unassigned AWBs are automatically rejected.
+            </p>
+
+            <div id="obd-manifests-list" class="space-y-3 max-h-[360px] overflow-y-auto">
+              <p class="text-xs text-slate-400 text-center py-6">No OBD handover manifests recorded yet.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: MY ASSIGNED ROUTE TASKS ==================== -->
+      <section id="pview-tasks" class="pview-section hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-navy-900">Assigned Parcels & Route Execution</h1>
+            <p class="text-xs text-slate-500">Only parcels verified under your active custody assignment are displayed.</p>
+          </div>
+          <div class="flex gap-2 overflow-x-auto pb-1">
+            <button onclick="filterPartnerTasks('ACTIVE')" data-ttab="ACTIVE" class="ptask-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-900 text-white">Active Route</button>
+            <button onclick="filterPartnerTasks('DELIVERED')" data-ttab="DELIVERED" class="ptask-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600">Delivered</button>
+            <button onclick="filterPartnerTasks('FAILED_RTO')" data-ttab="FAILED_RTO" class="ptask-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600">Failed / Hub Return</button>
+          </div>
+        </div>
+
+        <div id="partner-tasks-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ==================== VIEW 4: COD COLLECTION & HUB CASH SETTLEMENT ==================== -->
+      <section id="pview-cod" class="pview-section hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-navy-900 text-white rounded-2xl p-5">
+            <div class="text-xs font-semibold text-blue-200">Pending Cash to Deposit at Hub</div>
+            <div id="cod-pending-amount" class="font-mono text-3xl font-extrabold text-amber-400 mt-1">₹0</div>
+            <div class="text-[11px] text-slate-300 mt-1">Collected COD awaiting hub settlement</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="text-xs font-semibold text-slate-500">Total COD Collected</div>
+            <div id="cod-total-collected" class="font-mono text-3xl font-extrabold text-navy-900 mt-1">₹0</div>
+            <div class="text-[11px] text-slate-400 mt-1">Strictly separated from shipping fees</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div class="text-xs font-semibold text-slate-500">Hub Verified Settled Amount</div>
+            <div id="cod-total-settled" class="font-mono text-3xl font-extrabold text-emerald-600 mt-1">₹0</div>
+            <div class="text-[11px] text-slate-400 mt-1">Confirmed by authorized Hub Cashier</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- COD Collection Ledger -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-navy-900">COD Collection Ledger</h2>
+              <button onclick="openCashSettlementModal()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">
+                Submit Hub Cash Settlement
+              </button>
+            </div>
+            <div id="cod-collections-list" class="divide-y divide-slate-100 text-xs">
+              <p class="text-slate-400 py-6 text-center">No COD collections recorded yet.</p>
+            </div>
+          </div>
+
+          <!-- Hub Cash Settlement Receipts -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-extrabold text-navy-900">Cash Settlement Receipts</h2>
+            <div id="cash-settlements-list" class="space-y-3 text-xs">
+              <p class="text-slate-400 py-6 text-center">No settlement receipts generated yet.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: ATTENDANCE & NOTIFICATIONS ==================== -->
+      <section id="pview-attendance" class="pview-section hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Duty Attendance Logs -->
+          <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-extrabold text-navy-900">Shift Attendance History</h2>
+                <p class="text-[11px] text-slate-500">Location is captured only at shift start/end with explicit permission—no background GPS tracking.</p>
+              </div>
+              <button onclick="togglePartnerDutyStatus()" class="px-3.5 py-2 rounded-xl bg-navy-900 text-white text-xs font-bold">
+                Toggle Duty
+              </button>
+            </div>
+            <div id="attendance-history-list" class="divide-y divide-slate-100 text-xs"></div>
+          </div>
+
+          <!-- Operational Notifications -->
+          <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <h2 class="text-base font-extrabold text-navy-900">Partner Operational Alerts</h2>
+            <div id="partner-notifications-list" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION (SHOWN WHEN APPROVED) -->
+  <nav id="mobile-partner-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16 shadow-lg">
+    <button onclick="navigatePartner('dashboard')" data-pnav="dashboard" class="mpnav-btn flex flex-col items-center justify-center gap-1 text-brand-600 font-bold text-[10px]">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Dashboard</span>
+    </button>
+    <button onclick="navigatePartner('scanner')" data-pnav="scanner" class="mpnav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-[10px]">
+      <i data-lucide="scan-line" class="w-4 h-4"></i><span>Scanner</span>
+    </button>
+    <button onclick="navigatePartner('tasks')" data-pnav="tasks" class="mpnav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-[10px]">
+      <i data-lucide="package-check" class="w-4 h-4"></i><span>Tasks</span>
+    </button>
+    <button onclick="navigatePartner('cod')" data-pnav="cod" class="mpnav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-[10px]">
+      <i data-lucide="indian-rupee" class="w-4 h-4"></i><span>COD</span>
+    </button>
+    <button onclick="navigatePartner('attendance')" data-pnav="attendance" class="mpnav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold text-[10px]">
+      <i data-lucide="bell" class="w-4 h-4"></i><span>Duty/Alerts</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL A: DELIVERY OTP & PROOF OF DELIVERY (POD) ==================== -->
+  <div id="delivery-pod-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 my-auto space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase">OTP Handover Verification</span>
+          <h2 class="text-lg font-extrabold text-navy-900 mt-1">Complete Parcel Delivery</h2>
+        </div>
+        <button onclick="closeDeliveryPodModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs space-y-1">
+        <div class="flex justify-between"><span class="text-slate-500">AWB Number:</span><span id="pod-awb" class="font-mono font-extrabold text-navy-900">—</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Receiver:</span><span id="pod-receiver" class="font-bold text-slate-800">—</span></div>
+        <div class="flex justify-between gap-3"><span class="text-slate-500">Registered Email:</span><span id="pod-receiver-email" class="font-semibold text-slate-700 text-right break-all">—</span></div>
+        <div id="pod-cod-row" class="hidden flex justify-between pt-1 border-t border-slate-200">
+          <span class="text-amber-800 font-bold">Mandatory COD to Collect:</span>
+          <span id="pod-cod-amount" class="font-mono font-extrabold text-amber-700">₹0</span>
+        </div>
+      </div>
+
+      <div id="pod-cod-confirm-box" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs">
+        <label class="flex items-start gap-2 font-bold text-amber-900 cursor-pointer">
+          <input type="checkbox" id="pod-cod-collected-check" class="mt-0.5 accent-amber-600" />
+          <span>I confirm I have collected the exact COD amount above in cash from the receiver.</span>
+        </label>
+      </div>
+
+      <div id="pod-test-mode-notice" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-950">
+        <strong>TEST MODE ONLY:</strong> No email is sent. Use demo OTP <span class="font-mono font-extrabold tracking-widest">123456</span> to test the delivery flow. This is not secure for live operations.
+      </div>
+      <div id="pod-live-mode-notice" class="hidden rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-900">
+        Live email OTP verification is not connected yet. Delivery completion will remain locked until Hub Portal and trusted backend verification are integrated.
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-bold text-slate-700">Customer 6-Digit Delivery OTP *</label>
+          <span id="pod-otp-mode-label" class="text-[10px] text-slate-400">Demo verification</span>
+        </div>
+        <input type="text" id="pod-otp-input" maxlength="6" placeholder="Enter 6-digit OTP"
+          class="w-full px-3.5 py-3 rounded-xl border-2 border-brand-400 font-mono text-center text-xl font-extrabold tracking-widest outline-none" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Receiver Name / Relationship Confirmation *</label>
+        <input type="text" id="pod-recipient-ack" placeholder="e.g., Self (Receiver) or Family Member Name"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+      </div>
+
+      <!-- Optional Receiver Signature Pad (Private POD) -->
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="text-xs font-bold text-slate-700">Optional Receiver Signature (With Consent)</label>
+          <button type="button" onclick="clearPodSignature()" class="text-[11px] font-semibold text-brand-600 hover:underline">Clear</button>
+        </div>
+        <canvas id="pod-signature-canvas" width="360" height="95" class="w-full h-24 rounded-xl border border-slate-300"></canvas>
+      </div>
+
+      <button id="pod-submit-btn" onclick="submitVerifiedDelivery()" class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-md transition">
+        Verify OTP & Confirm Delivery
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL B: FAILED DELIVERY ATTEMPT ==================== -->
+  <div id="failed-attempt-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="px-2.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-extrabold uppercase">Exception Logging</span>
+          <h2 class="text-lg font-extrabold text-navy-900 mt-1">Record Failed Delivery Attempt</h2>
+        </div>
+        <button onclick="closeFailedAttemptModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+        AWB: <strong id="fail-awb" class="font-mono text-navy-900">—</strong> • Attempt #<strong id="fail-attempt-num">1</strong>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Mandatory Failure Reason *</label>
+        <select id="fail-reason-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+          <option value="Customer Not Available">1. Customer Not Available</option>
+          <option value="Customer Not Answering Call">2. Customer Not Answering Call</option>
+          <option value="Customer Refused Delivery">3. Customer Refused Delivery</option>
+          <option value="Incorrect or Incomplete Address">4. Incorrect or Incomplete Address</option>
+          <option value="Customer Requested Rescheduling">5. Customer Requested Rescheduling</option>
+          <option value="Delivery Location Inaccessible">6. Delivery Location Inaccessible</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Field Remarks (Optional)</label>
+        <textarea id="fail-remarks" rows="2" placeholder="Add call log or gate verification notes..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none"></textarea>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+        <input type="checkbox" id="fail-capture-geo" class="accent-brand-600" />
+        <span>I consent to attach my current GPS coordinates for this failed attempt</span>
+      </label>
+
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-900">
+        Note: Partners cannot cancel shipments directly. Customer will be notified via email and parcel remains in custody for re-attempt or Hub Return.
+      </div>
+
+      <button onclick="submitFailedDeliveryAttempt()" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm transition">
+        Log Failed Attempt & Notify Customer
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ==================== MODAL D: HUB CASH SETTLEMENT ==================== -->
+  <div id="cash-settlement-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-navy-900">Hub COD Cash Settlement</h2>
+        <button onclick="closeCashSettlementModal()" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs flex justify-between items-center">
+        <span class="font-bold text-amber-900">Outstanding COD Balance:</span>
+        <span id="settle-modal-balance" class="font-mono text-base font-extrabold text-amber-800">₹0</span>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">Cash Amount Deposited at Hub (₹) *</label>
+        <input type="number" id="settle-deposit-amount" min="1" step="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono font-bold text-sm outline-none" />
+      </div>
+      <p class="text-[11px] text-slate-500">Do not enter another person's ID. The Hub Manager / Cashier must confirm the deposit from the Hub Portal.</p>
+      <p class="text-[11px] text-slate-500">
+        Settlement remains in <code class="font-mono font-bold">PENDING_HUB_CONFIRMATION</code> until verified by the Hub Manager/Cashier portal.
+      </p>
+      <button onclick="submitHubCashSettlement()" class="w-full py-3 rounded-xl bg-navy-900 text-white font-extrabold text-sm">
+        Generate Settlement Receipt
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE & PARTNER OPERATIONS SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      collection,
+      query,
+      where,
+      getDocs,
+      onSnapshot,
+      serverTimestamp,
+      runTransaction,
+      addDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // EXACT EXISTING FIREBASE CONFIGURATION (SHARED WITH CUSTOMER PORTAL)
+    const firebaseConfig = {
+      apiKey: "AIzaSyAH3A1u3A36e0U80KqwBN51dk37QGVDLNM",
+      authDomain: "lodugamer-ef1c6.firebaseapp.com",
+      projectId: "lodugamer-ef1c6",
+      storageBucket: "lodugamer-ef1c6.firebasestorage.app",
+      messagingSenderId: "86322482739",
+      appId: "1:86322482739:web:a5f03bc44116dfb2b19d46",
+      measurementId: "G-9NE8VBF2GE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    // TESTING PHASE: no paid email/SMS service is used. Switch to false only after
+    // Hub Portal + trusted server-side email OTP verification are deployed.
+    const PARTNER_TEST_MODE = true;
+    const TEST_DELIVERY_OTP = '123456';
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    // STATE
+    let currentUser = null;
+    let partnerProfile = null;
+    let assignedShipments = [];
+    let obdManifests = [];
+    let codCollections = [];
+    let cashSettlements = [];
+    let attendanceLogs = [];
+    let partnerNotifications = [];
+    let currentTaskFilter = 'ACTIVE';
+    let partnerStreamUnsubs = [];
+
+    // Scanner state
+    let html5QrCodeInstance = null;
+    let availableCameras = [];
+    let currentCameraIdx = 0;
+    let torchEnabled = false;
+    let lastScannedCode = '';
+    let lastScanTime = 0;
+
+    // Active modal context
+    let activePodShipment = null;
+    let activeFailShipment = null;
+    let obdStagedParcels = [];
+
+    // Offline queue
+    const OFFLINE_QUEUE_KEY = 'ecom_partner_offline_queue_v1';
+
+    // ==================== INITIALIZATION ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      loadHubsForRegistration();
+      initSignaturePad();
+      setupNetworkListeners();
+      updateOfflineBanner();
+    });
+
+    async function loadHubsForRegistration() {
+      const sel = document.getElementById('reg-hub-select');
+      if (!sel) return;
+      try {
+        const snap = await getDocs(collection(db, 'hubs'));
+        if (!snap.empty) {
+          sel.innerHTML = snap.docs.map(d => {
+            const h = d.data();
+            return `<option value="${escapeHtml(d.id)}">${escapeHtml(h.hubName || d.id)} (${escapeHtml(h.city || '')})</option>`;
+          }).join('');
+          return;
+        }
+      } catch (e) {
+        console.warn('Hubs lookup fallback:', e.message);
+      }
+      // Never offer demo hubs: registration must use a real Hub Portal record.
+      sel.innerHTML = '<option value="" selected disabled>No active hubs available — contact Hub Manager</option>';
+    }
+
+    // ==================== AUTHENTICATION & APPROVAL GATE ====================
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (!user) {
+        showOnlyScreen('screen-login');
+        document.getElementById('header-signout-btn').classList.add('hidden');
+        document.getElementById('header-duty-pill').classList.add('hidden');
+        document.getElementById('desktop-partner-nav').classList.add('hidden');
+        document.getElementById('mobile-partner-nav').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('header-signout-btn').classList.remove('hidden');
+      await evaluatePartnerAccountState(user);
+    });
+
+    window.signInPartnerWithGoogle = async () => {
+      const btn = document.getElementById('partner-google-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="loader-spinner w-5 h-5"></div><span>Authenticating...</span>';
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        showToast(err.message || 'Google authentication failed.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Sign in with Google</span>';
+      }
+    };
+
+    window.handlePartnerSignOut = async () => {
+      partnerStreamUnsubs.forEach(unsub => { try { unsub(); } catch (_) {} });
+      partnerStreamUnsubs = [];
+      await stopMobileScanner();
+      await signOut(auth);
+      showToast('Signed out from Partner Portal.', 'info');
+    };
+
+    async function evaluatePartnerAccountState(user) {
+      const userDocRef = doc(db, 'users', user.uid);
+      const snap = await getDoc(userDocRef);
+
+      if (!snap.exists() || !snap.data().partnerProfile) {
+        // Show registration screen
+        document.getElementById('reg-email').value = user.email || '';
+        document.getElementById('reg-fullname').value = user.displayName || '';
+        document.getElementById('reg-uid-badge').textContent = `UID: ${user.uid.slice(0, 10)}...`;
+        showOnlyScreen('screen-register');
+        return;
+      }
+
+      const data = snap.data();
+      partnerProfile = data.partnerProfile;
+      const accountStatus = partnerProfile.accountStatus || 'PENDING';
+
+      if (accountStatus !== 'APPROVED') {
+        renderAccountStatusGate(accountStatus);
+        return;
+      }
+
+      // APPROVED PARTNER ACCESS
+      showOnlyScreen('partner-approved-workspace');
+      document.getElementById('desktop-partner-nav').classList.remove('hidden');
+      document.getElementById('mobile-partner-nav').classList.remove('hidden');
+      document.getElementById('header-duty-pill').classList.remove('hidden');
+      document.getElementById('header-duty-pill').classList.add('flex');
+
+      document.getElementById('dash-avatar').src = user.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(partnerProfile.fullName)}&background=1D4ED8&color=fff`;
+      document.getElementById('dash-partner-name').textContent = partnerProfile.fullName;
+      document.getElementById('dash-emp-id').textContent = partnerProfile.partnerId || partnerProfile.employeeId;
+      document.getElementById('dash-hub-name').textContent = `Hub: ${partnerProfile.assignedHubId}`;
+
+      updateDutyUI(Boolean(partnerProfile.onDuty));
+      startPartnerRealtimeStreams(user.uid);
+      syncOfflineQueue();
+    }
+
+    function renderAccountStatusGate(status) {
+      showOnlyScreen('screen-account-status');
+      const badge = document.getElementById('status-gate-badge');
+      const title = document.getElementById('status-gate-title');
+      const desc = document.getElementById('status-gate-desc');
+
+      document.getElementById('gate-partner-name').textContent = partnerProfile.fullName || '—';
+      document.getElementById('gate-emp-id').textContent = partnerProfile.partnerId || partnerProfile.employeeId || '—';
+      document.getElementById('gate-hub-id').textContent = partnerProfile.assignedHubId || '—';
+      document.getElementById('gate-uid').textContent = currentUser.uid;
+
+      if (status === 'SUSPENDED' || status === 'DISABLED' || status === 'REJECTED') {
+        badge.textContent = status;
+        badge.className = 'px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-extrabold uppercase tracking-wider';
+        title.textContent = `Partner Account ${status}`;
+        desc.textContent = 'Access to parcel custody, scanner operations, and COD handling has been restricted by Hub Management or the Owner.';
+      } else {
+        badge.textContent = 'PENDING APPROVAL';
+        badge.className = 'px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold uppercase tracking-wider';
+        title.textContent = 'Awaiting Hub Manager / Owner Authorization';
+        desc.textContent = 'Your registration is complete. Your Hub Manager or Owner must approve your Partner role before you can receive OBD manifests or scan parcels.';
+      }
+      lucide.createIcons();
+    }
+
+    window.refreshPartnerApprovalState = async () => {
+      if (!currentUser) return;
+      await evaluatePartnerAccountState(currentUser);
+      showToast('Checked latest authorization status.', 'info');
+    };
+
+    // Partner ID: readable label derived from name + mobile suffix + Firebase UID fragment.
+    // Firebase UID remains the immutable authentication/document key.
+    function buildPartnerId(fullName, mobile, uid) {
+      const namePart = String(fullName || '').trim().split(/\s+/).filter(Boolean).map(word => Array.from(word)[0]).join('').toUpperCase().slice(0, 8) || 'PARTNER';
+      return `EDP-${namePart}-${String(mobile || '').slice(-4)}-${String(uid || '').slice(0, 6).toUpperCase()}`;
+    }
+
+    window.previewPartnerId = () => {
+      if (!currentUser) return;
+      const name = document.getElementById('reg-fullname').value.trim();
+      const mobile = document.getElementById('reg-mobile').value.trim();
+      document.getElementById('reg-emp-id').value = /^[6-9]\d{9}$/.test(mobile) && name.length >= 2
+        ? buildPartnerId(name, mobile, currentUser.uid) : '';
+    };
+
+    window.submitPartnerRegistration = async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const fullName = document.getElementById('reg-fullname').value.trim().replace(/\s+/g, ' ');
+      const mobileNumber = document.getElementById('reg-mobile').value.trim();
+      const assignedHubId = document.getElementById('reg-hub-select').value;
+      if (fullName.length < 2 || !/^[6-9]\d{9}$/.test(mobileNumber) || !assignedHubId) {
+        showToast('Enter a valid name, 10-digit mobile number and assigned hub.', 'error');
+        return;
+      }
+      const partnerId = buildPartnerId(fullName, mobileNumber, currentUser.uid);
+      const submitBtn = e.submitter || e.target.querySelector('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Creating Partner Profile...'; }
+      try {
+        const registeredAtIso = new Date().toISOString();
+        const newPartnerProfile = {
+          uid: currentUser.uid,
+          partnerId,
+          email: currentUser.email || '',
+          fullName,
+          mobileNumber,
+          mobileVerified: false,
+          phoneVerificationStatus: 'NOT_VERIFIED',
+          employeeId: partnerId,
+          assignedHubId,
+          accountStatus: 'PENDING',
+          onDuty: false,
+          registeredAtIso
+        };
+
+        // Atomic mobile-index claim prevents two accounts claiming the same number,
+        // provided Firestore Rules restrict writes to this authenticated flow.
+        await runTransaction(db, async (tx) => {
+          const phoneRef = doc(db, 'partnerPhoneIndex', mobileNumber);
+          const userRef = doc(db, 'users', currentUser.uid);
+          const phoneSnap = await tx.get(phoneRef);
+          const userSnap = await tx.get(userRef);
+          if (phoneSnap.exists() && phoneSnap.data().uid !== currentUser.uid) {
+            throw new Error('This mobile number is already linked to another Partner account.');
+          }
+          if (userSnap.exists() && userSnap.data().partnerProfile) {
+            throw new Error('A Partner profile already exists for this Google account. Refresh the page.');
+          }
+          tx.set(phoneRef, { uid: currentUser.uid, partnerId, mobileLast4: mobileNumber.slice(-4), createdAt: serverTimestamp() });
+          tx.set(userRef, {
+            uid: currentUser.uid,
+            email: currentUser.email || '',
+            fullName,
+            mobileNumber,
+            mobileVerified: false,
+            role: 'DELIVERY_PARTNER_PENDING',
+            partnerProfile: newPartnerProfile,
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        });
+
+        await addDoc(collection(db, 'notifications'), {
+          targetRole: 'HUB_MANAGER',
+          hubId: assignedHubId,
+          partnerUid: currentUser.uid,
+          partnerId,
+          type: 'PARTNER_APPROVAL_REQUEST',
+          message: `New Delivery Partner ${fullName} (${partnerId}) awaiting approval for ${assignedHubId}.`,
+          createdAt: serverTimestamp(),
+          createdAtIso: registeredAtIso
+        });
+
+        showToast(`Partner ID ${partnerId} created. Awaiting Hub approval.`, 'success');
+        await evaluatePartnerAccountState(currentUser);
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Failed to submit partner registration.', 'error');
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Create Partner ID & Submit for Hub Approval'; }
+      }
+    };
+
+    // ==================== REAL-TIME STREAMS FOR APPROVED PARTNER ====================
+    function startPartnerRealtimeStreams(partnerUid) {
+      partnerStreamUnsubs.forEach(unsub => { try { unsub(); } catch (_) {} });
+      partnerStreamUnsubs = [];
+      // 1. Assigned Shipments Stream
+      const qShip = query(collection(db, 'shipments'), where('assignedDeliveryPartnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qShip, (snap) => {
+        assignedShipments = snap.docs.map(d => d.data());
+        assignedShipments.sort((a, b) => new Date(b.updatedAtIso || 0) - new Date(a.updatedAtIso || 0));
+        refreshDashboardMetrics();
+        renderPartnerTasks();
+      }));
+
+      // 2. OBD Handover Manifests Stream
+      const qObd = query(collection(db, 'handoverManifests'), where('deliveryPartnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qObd, (snap) => {
+        obdManifests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        obdManifests.sort((a, b) => new Date(b.handoverTimestampIso || 0) - new Date(a.handoverTimestampIso || 0));
+        renderObdManifests();
+        refreshDashboardMetrics();
+      }));
+
+      // 3. COD Collections Stream
+      const qCod = query(collection(db, 'codCollections'), where('partnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qCod, (snap) => {
+        codCollections = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderCodAndSettlements();
+        refreshDashboardMetrics();
+      }));
+
+      // 4. Cash Settlements Stream
+      const qSettle = query(collection(db, 'cashSettlements'), where('partnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qSettle, (snap) => {
+        cashSettlements = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderCodAndSettlements();
+        refreshDashboardMetrics();
+      }));
+
+      // 5. Attendance Logs Stream
+      const qAtt = query(collection(db, 'partnerAttendance'), where('partnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qAtt, (snap) => {
+        attendanceLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        attendanceLogs.sort((a, b) => new Date(b.timestampIso || 0) - new Date(a.timestampIso || 0));
+        renderAttendanceHistory();
+      }));
+
+      // 6. Notifications Stream
+      const qNotif = query(collection(db, 'notifications'), where('partnerUid', '==', partnerUid));
+      partnerStreamUnsubs.push(onSnapshot(qNotif, (snap) => {
+        partnerNotifications = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        partnerNotifications.sort((a, b) => new Date(b.createdAtIso || 0) - new Date(a.createdAtIso || 0));
+        renderPartnerNotifications();
+      }));
+    }
+
+    function refreshDashboardMetrics() {
+      const assigned = assignedShipments.length;
+      const obdCount = obdManifests.reduce((acc, m) => acc + (Number(m.parcelCount) || 0), 0);
+      const pickups = assignedShipments.filter(s => ['BOOKED', 'PICKUP_PENDING'].includes(s.shipmentStatus)).length;
+      const ofd = assignedShipments.filter(s => s.shipmentStatus === 'OUT_FOR_DELIVERY').length;
+      const delivered = assignedShipments.filter(s => s.shipmentStatus === 'DELIVERED').length;
+      const failed = assignedShipments.filter(s => s.shipmentStatus === 'DELIVERY_ATTEMPT_FAILED').length;
+      const rto = assignedShipments.filter(s => s.shipmentStatus === 'RETURN_TO_ORIGIN').length;
+
+      const totalCodCollected = codCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const totalSettled = cashSettlements
+        .filter(st => st.confirmationStatus === 'CONFIRMED')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const pendingSubmitted = cashSettlements
+        .filter(st => st.confirmationStatus === 'PENDING_HUB_CONFIRMATION')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const unsettledCash = Math.max(0, totalCodCollected - totalSettled);
+
+      document.getElementById('kpi-assigned').textContent = assigned;
+      document.getElementById('kpi-obd').textContent = obdCount;
+      document.getElementById('kpi-pickups').textContent = pickups;
+      document.getElementById('kpi-ofd').textContent = ofd;
+      document.getElementById('kpi-delivered').textContent = delivered;
+      document.getElementById('kpi-failed').textContent = failed;
+      document.getElementById('kpi-rto').textContent = rto;
+      document.getElementById('kpi-cod-balance').textContent = `₹${unsettledCash}`;
+      document.getElementById('kpi-cod-status').textContent = unsettledCash === 0
+        ? 'Fully Settled'
+        : (pendingSubmitted > 0 ? `₹${pendingSubmitted} Awaiting Hub Confirm` : 'Deposit Due at Hub');
+
+      // Recent activity list
+      const actEl = document.getElementById('dash-recent-activity');
+      if (assignedShipments.length > 0) {
+        actEl.innerHTML = assignedShipments.slice(0, 5).map(s => `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <span class="font-mono font-bold text-navy-900">${escapeHtml(s.awbNumber)}</span>
+              <span class="text-slate-500 ml-2">${escapeHtml(s.currentStatusLabel || s.shipmentStatus)}</span>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(s.destination?.city || '')}</span>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ==================== CAMERA BARCODE (CODE 128) & QR SCANNER ====================
+    window.startMobileScanner = async () => {
+      try {
+        availableCameras = await Html5Qrcode.getCameras();
+        if (!availableCameras || availableCameras.length === 0) {
+          showToast('No camera detected on this device. Use manual AWB entry below.', 'error');
+          return;
+        }
+
+        // Prefer rear environment camera
+        const backIdx = availableCameras.findIndex(c => /back|rear|environment/i.test(c.label));
+        currentCameraIdx = backIdx >= 0 ? backIdx : 0;
+
+        document.getElementById('camera-placeholder').classList.add('hidden');
+        document.getElementById('camera-active-controls').classList.remove('hidden');
+        if (availableCameras.length > 1) {
+          document.getElementById('btn-switch-camera').classList.remove('hidden');
+        }
+
+        await launchCameraByIndex(currentCameraIdx);
+      } catch (err) {
+        console.error(err);
+        showToast('Camera permission denied or unavailable. Use manual AWB entry.', 'error');
+      }
+    };
+
+    async function launchCameraByIndex(idx) {
+      if (html5QrCodeInstance) {
+        try { await html5QrCodeInstance.stop(); } catch (_) {}
+      }
+      html5QrCodeInstance = new Html5Qrcode('camera-reader', {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ]
+      });
+
+      const cameraId = availableCameras[idx].id;
+      await html5QrCodeInstance.start(
+        cameraId,
+        { fps: 12, qrbox: { width: 260, height: 140 } },
+        (decodedText) => handleDecodedBarcodeOrQr(decodedText),
+        () => {}
+      );
+
+      // Check flashlight / torch capability
+      try {
+        const capabilities = html5QrCodeInstance.getRunningTrackCapabilities();
+        if (capabilities && capabilities.torch) {
+          document.getElementById('btn-toggle-torch').classList.remove('hidden');
+        }
+      } catch (_) {}
+    }
+
+    window.switchScannerCamera = async () => {
+      if (availableCameras.length < 2) return;
+      currentCameraIdx = (currentCameraIdx + 1) % availableCameras.length;
+      await launchCameraByIndex(currentCameraIdx);
+      showToast('Switched camera lens.', 'info');
+    };
+
+    window.toggleCameraFlashlight = async () => {
+      if (!html5QrCodeInstance) return;
+      try {
+        torchEnabled = !torchEnabled;
+        await html5QrCodeInstance.applyVideoConstraints({ advanced: [{ torch: torchEnabled }] });
+        showToast(torchEnabled ? 'Flashlight ON' : 'Flashlight OFF', 'info');
+      } catch (_) {
+        showToast('Torch not supported on this lens.', 'error');
+      }
+    };
+
+    window.stopMobileScanner = async () => {
+      if (html5QrCodeInstance) {
+        try {
+          await html5QrCodeInstance.stop();
+          html5QrCodeInstance.clear();
+        } catch (_) {}
+        html5QrCodeInstance = null;
+      }
+      document.getElementById('camera-placeholder')?.classList.remove('hidden');
+      document.getElementById('camera-active-controls')?.classList.add('hidden');
+      document.getElementById('btn-toggle-torch')?.classList.add('hidden');
+    };
+
+    window.handleManualAwbScan = (e) => {
+      e.preventDefault();
+      const raw = document.getElementById('manual-scan-awb').value.trim();
+      if (!raw) return;
+      handleDecodedBarcodeOrQr(raw);
+    };
+
+    async function handleDecodedBarcodeOrQr(rawPayload) {
+      const now = Date.now();
+      if (rawPayload === lastScannedCode && now - lastScanTime < 3000) {
+        showToast('Duplicate scan ignored.', 'info');
+        return;
+      }
+      lastScannedCode = rawPayload;
+      lastScanTime = now;
+
+      // Parse either raw AWB string (Code 128) or JSON payload from Customer Portal QR code
+      let extractedAwb = rawPayload.trim().toUpperCase();
+      if (rawPayload.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(rawPayload);
+          if (parsed.awb) extractedAwb = String(parsed.awb).trim().toUpperCase();
+        } catch (_) {}
+      }
+      extractedAwb = extractedAwb.replace(/[^A-Z0-9]/g, '');
+
+      const feedbackEl = document.getElementById('scan-validation-feedback');
+      feedbackEl.classList.remove('hidden');
+      feedbackEl.className = 'rounded-2xl p-4 border border-slate-200 bg-slate-50 text-xs';
+      feedbackEl.innerHTML = `<div class="flex items-center gap-2"><div class="loader-spinner w-4 h-4"></div><span>Validating AWB <strong class="font-mono">${escapeHtml(extractedAwb)}</strong> against active custody...</span></div>`;
+
+      if (!navigator.onLine) {
+        feedbackEl.className = 'rounded-2xl p-4 border border-amber-300 bg-amber-50 text-amber-900 text-xs';
+        feedbackEl.textContent = `OFFLINE — ${extractedAwb} is not verified. Connect to the internet and scan again; no custody action was recorded.`;
+        showToast('Offline scan is not verified. Please retry online.', 'info');
+        return;
+      }
+
+      try {
+        const shipSnap = await getDoc(doc(db, 'shipments', extractedAwb));
+        if (!shipSnap.exists()) {
+          feedbackEl.className = 'rounded-2xl p-4 border border-rose-300 bg-rose-50 text-rose-800 text-xs';
+          feedbackEl.innerHTML = `<strong>REJECTED — UNKNOWN AWB:</strong> <span class="font-mono">${escapeHtml(extractedAwb)}</span> does not exist in ECOM DELIVERY records.`;
+          showToast('Rejected: Unknown AWB number.', 'error');
+          return;
+        }
+
+        const shipment = shipSnap.data();
+
+        // STRICT OWNERSHIP CHECK: Never reveal another Partner's private tasks
+        if (shipment.assignedDeliveryPartnerUid !== currentUser.uid) {
+          feedbackEl.className = 'rounded-2xl p-4 border border-rose-300 bg-rose-50 text-rose-800 text-xs';
+          feedbackEl.innerHTML = `<strong>REJECTED — UNAUTHORIZED CUSTODY:</strong> AWB <span class="font-mono">${escapeHtml(extractedAwb)}</span> is NOT assigned to your account. Complete an OBD Hub Handover first.`;
+          showToast('Rejected: Parcel not assigned to you.', 'error');
+          return;
+        }
+
+        // Validated parcel assigned to logged-in partner
+        feedbackEl.className = 'rounded-2xl p-4 border border-emerald-300 bg-emerald-50 text-emerald-950 text-xs space-y-2';
+        feedbackEl.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-emerald-800">VERIFIED CUSTODY — ${escapeHtml(shipment.awbNumber)}</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-[10px]">${escapeHtml(shipment.deliveryType)}</span>
+          </div>
+          <div><strong>Receiver:</strong> ${escapeHtml(shipment.receiver?.name)} • +91 ${escapeHtml(shipment.receiver?.mobile)}</div>
+          <div><strong>Address:</strong> ${escapeHtml(shipment.receiver?.address)}, ${escapeHtml(shipment.receiver?.city)} - ${escapeHtml(shipment.receiver?.pincode)}</div>
+          <div><strong>Payment:</strong> ${shipment.paymentMethod === 'COD' ? `COD Collect ₹${shipment.codAmount}` : 'PREPAID'} • Status: <strong>${escapeHtml(shipment.currentStatusLabel || shipment.shipmentStatus)}</strong></div>
+          <div class="pt-1 flex gap-2">
+            <button onclick="navigatePartner('tasks')" class="px-3 py-1.5 rounded-lg bg-navy-900 text-white font-bold">Open in Route Tasks</button>
+          </div>
+        `;
+        showToast(`Verified parcel ${extractedAwb}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error validating AWB.', 'error');
+      }
+    }
+
+    // OBD handover is intentionally read-only in the Partner Portal.
+    // Hub Manager / trusted backend must create and authorize custody manifests.
+    function renderObdManifests() {
+      const list = document.getElementById('obd-manifests-list');
+      if (!list) return;
+      if (obdManifests.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">No OBD handover manifests recorded yet.</p>';
+        return;
+      }
+      list.innerHTML = obdManifests.map(m => `
+        <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-extrabold text-navy-900">${escapeHtml(m.handoverId)}</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${escapeHtml(m.confirmationStatus)}</span>
+          </div>
+          <div class="text-slate-600">Hub: <strong>${escapeHtml(m.hubId)}</strong> • Parcels: <strong>${m.parcelCount}</strong></div>
+          <div class="text-[11px] text-slate-400 font-mono">${m.handoverTimestampIso ? new Date(m.handoverTimestampIso).toLocaleString('en-IN') : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== PARCEL DELIVERY WORKFLOW (OFD, OTP POD, FAILED, HUB RETURN) ====================
+    window.filterPartnerTasks = (tab) => {
+      currentTaskFilter = tab;
+      document.querySelectorAll('.ptask-tab').forEach(b => {
+        if (b.dataset.ttab === tab) {
+          b.className = 'ptask-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-navy-900 text-white';
+        } else {
+          b.className = 'ptask-tab px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600';
+        }
+      });
+      renderPartnerTasks();
+    };
+
+    function renderPartnerTasks() {
+      const grid = document.getElementById('partner-tasks-grid');
+      if (!grid) return;
+
+      const filtered = assignedShipments.filter(s => {
+        if (currentTaskFilter === 'DELIVERED') return s.shipmentStatus === 'DELIVERED';
+        if (currentTaskFilter === 'FAILED_RTO') return ['DELIVERY_ATTEMPT_FAILED', 'RETURN_TO_ORIGIN'].includes(s.shipmentStatus);
+        return !['DELIVERED', 'CANCELLED', 'RETURNED'].includes(s.shipmentStatus);
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center">
+            <h3 class="text-sm font-extrabold text-navy-900">No Parcels in This Queue</h3>
+            <p class="text-xs text-slate-500 mt-1">Assigned parcels from verified Hub OBD handovers appear here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(s => {
+        const isDelivered = s.shipmentStatus === 'DELIVERED';
+        const isOfd = s.shipmentStatus === 'OUT_FOR_DELIVERY';
+        const isCod = s.paymentMethod === 'COD';
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div class="space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="font-mono font-extrabold text-base text-navy-900">${escapeHtml(s.awbNumber)}</span>
+                  <span class="ml-2 px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${s.deliveryType === 'EXPRESS' ? 'bg-amber-100 text-amber-800' : 'bg-brand-50 text-brand-700'}">
+                    ${escapeHtml(s.deliveryType)}
+                  </span>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800">
+                  ${escapeHtml(s.currentStatusLabel || s.shipmentStatus)}
+                </span>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
+                <div class="font-bold text-navy-900">${escapeHtml(s.receiver?.name)}</div>
+                <div class="text-slate-600 leading-relaxed">
+                  ${escapeHtml(s.receiver?.address)}, Landmark: ${escapeHtml(s.receiver?.landmark)}, ${escapeHtml(s.receiver?.city)} - <span class="font-mono font-bold">${escapeHtml(s.receiver?.pincode)}</span>
+                </div>
+                <div class="pt-1 flex items-center justify-between">
+                  <a href="tel:+91${escapeHtml(s.receiver?.mobile)}" class="inline-flex items-center gap-1 font-mono font-bold text-brand-600 hover:underline">
+                    <i data-lucide="phone-call" class="w-3.5 h-3.5"></i> +91 ${escapeHtml(s.receiver?.mobile)}
+                  </a>
+                  <span class="font-mono font-bold ${isCod ? 'text-amber-700' : 'text-emerald-700'}">
+                    ${isCod ? `COD Collect: ₹${s.codAmount}` : 'PREPAID'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            ${!isDelivered ? `
+              <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                ${!isOfd ? `
+                  <button onclick="markParcelOutForDelivery('${escapeHtml(s.awbNumber)}')" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold">
+                    Mark Out for Delivery
+                  </button>
+                ` : ''}
+                <button onclick="openDeliveryPodModal('${escapeHtml(s.awbNumber)}')" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">
+                  Verify OTP & Deliver
+                </button>
+                <button onclick="openFailedAttemptModal('${escapeHtml(s.awbNumber)}')" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-bold">
+                  Failed Attempt
+                </button>
+                <button onclick="markReturnToHub('${escapeHtml(s.awbNumber)}')" class="px-3 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-bold ml-auto">
+                  Return to Hub
+                </button>
+              </div>
+            ` : `
+              <div class="text-xs text-emerald-700 font-bold pt-2 border-t border-slate-100 flex items-center gap-1.5">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Delivered & OTP Verified
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // Mark Out for Delivery. Email OTP dispatch is deliberately not simulated here:
+    // Hub Portal/backend will own real OTP generation and send it only to receiver.email.
+    window.markParcelOutForDelivery = async (awb) => {
+      if (!currentUser || !partnerProfile || !partnerProfile.onDuty) {
+        showToast('Start your duty shift before updating parcel status.', 'error');
+        return;
+      }
+      const shipment = assignedShipments.find(s => s.awbNumber === awb);
+      if (!shipment || shipment.assignedDeliveryPartnerUid !== currentUser.uid) {
+        showToast('Unauthorized parcel action.', 'error');
+        return;
+      }
+      if (shipment.shipmentStatus === 'DELIVERED') {
+        showToast('This parcel is already delivered.', 'info');
+        return;
+      }
+      if (shipment.shipmentStatus === 'OUT_FOR_DELIVERY') {
+        showToast('This parcel is already Out for Delivery.', 'info');
+        return;
+      }
+      if (!navigator.onLine) {
+        showToast('Internet connection required. No offline status change was saved.', 'error');
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      try {
+        const shipmentRef = doc(db, 'shipments', awb);
+        await runTransaction(db, async (tx) => {
+          const fresh = await tx.get(shipmentRef);
+          if (!fresh.exists()) throw new Error('Parcel record no longer exists.');
+          const data = fresh.data();
+          if (data.assignedDeliveryPartnerUid !== currentUser.uid) throw new Error('Parcel is not assigned to your account.');
+          if (data.shipmentStatus === 'DELIVERED') throw new Error('Parcel is already delivered.');
+          if (data.shipmentStatus === 'OUT_FOR_DELIVERY') throw new Error('Parcel is already Out for Delivery.');
+          tx.update(shipmentRef, {
+            shipmentStatus: 'OUT_FOR_DELIVERY',
+            currentStatusLabel: 'Out for Delivery',
+            outForDeliveryAt: serverTimestamp(),
+            outForDeliveryAtIso: nowIso,
+            updatedAt: serverTimestamp(),
+            updatedAtIso: nowIso
+          });
+        });
+
+        await addDoc(collection(db, 'shipmentEvents'), {
+          shipmentId: shipment.shipmentId,
+          awbNumber: awb,
+          status: 'OUT_FOR_DELIVERY',
+          statusLabel: 'Out for Delivery',
+          location: shipment.destination?.city || 'Local Delivery Route',
+          eventTimestamp: serverTimestamp(),
+          eventTimestampIso: nowIso,
+          updatedBy: currentUser.uid,
+          eventType: 'PARTNER_OUT_FOR_DELIVERY',
+          publicVisibility: true
+        });
+
+        // Notification is a queue record only; it does not send an email by itself.
+        // Never route the delivery OTP to sender.email.
+        await addDoc(collection(db, 'notifications'), {
+          type: 'OUT_FOR_DELIVERY_OTP_DISPATCH',
+          awbNumber: awb,
+          shipmentId: shipment.shipmentId,
+          receiverEmail: shipment.receiver?.email || null,
+          partnerUid: currentUser.uid,
+          emailOtpMode: PARTNER_TEST_MODE ? 'TEST_MODE_NO_EMAIL' : 'LIVE_BACKEND_REQUIRED',
+          status: 'PENDING_HUB_BACKEND',
+          createdAt: serverTimestamp(),
+          createdAtIso: nowIso
+        });
+
+        showToast(PARTNER_TEST_MODE
+          ? `AWB ${awb} marked Out for Delivery. Email OTP is not sent in test mode.`
+          : `AWB ${awb} marked Out for Delivery. Waiting for Hub email OTP service.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Failed to update parcel status.', 'error');
+      }
+    };
+
+    // ==================== DELIVERY OTP & PROOF OF DELIVERY (POD) ====================
+    window.openDeliveryPodModal = (awb) => {
+      const s = assignedShipments.find(item => item.awbNumber === awb);
+      if (!s || s.assignedDeliveryPartnerUid !== currentUser?.uid) {
+        showToast('This parcel is not assigned to your account.', 'error');
+        return;
+      }
+      if (!partnerProfile?.onDuty) {
+        showToast('Start your duty shift before completing a delivery.', 'error');
+        return;
+      }
+      if (s.shipmentStatus !== 'OUT_FOR_DELIVERY') {
+        showToast('Mark this parcel Out for Delivery before OTP verification.', 'error');
+        return;
+      }
+      activePodShipment = s;
+      document.getElementById('pod-awb').textContent = s.awbNumber;
+      document.getElementById('pod-receiver').textContent = s.receiver?.name || '—';
+      document.getElementById('pod-receiver-email').textContent = s.receiver?.email || 'Not provided';
+      document.getElementById('pod-otp-input').value = '';
+      document.getElementById('pod-recipient-ack').value = s.receiver?.name || '';
+      document.getElementById('pod-test-mode-notice').classList.toggle('hidden', !PARTNER_TEST_MODE);
+      document.getElementById('pod-live-mode-notice').classList.toggle('hidden', PARTNER_TEST_MODE);
+      document.getElementById('pod-otp-mode-label').textContent = PARTNER_TEST_MODE ? 'Demo verification' : 'Server verification required';
+      clearPodSignature();
+
+      const codRow = document.getElementById('pod-cod-row');
+      const codBox = document.getElementById('pod-cod-confirm-box');
+      const codCheck = document.getElementById('pod-cod-collected-check');
+      codCheck.checked = false;
+      if (s.paymentMethod === 'COD' && Number(s.codAmount) > 0) {
+        codRow.classList.remove('hidden');
+        codBox.classList.remove('hidden');
+        document.getElementById('pod-cod-amount').textContent = `₹${s.codAmount}`;
+      } else {
+        codRow.classList.add('hidden');
+        codBox.classList.add('hidden');
+      }
+      document.getElementById('delivery-pod-modal').classList.remove('hidden');
+    };
+
+    window.closeDeliveryPodModal = () => {
+      document.getElementById('delivery-pod-modal').classList.add('hidden');
+      activePodShipment = null;
+    };
+
+    window.submitVerifiedDelivery = async () => {
+      if (!activePodShipment || !currentUser) return;
+      if (!PARTNER_TEST_MODE) {
+        showToast('Live delivery is locked until Hub Portal email OTP and trusted backend verification are connected.', 'error');
+        return;
+      }
+      const s = activePodShipment;
+      const otp = document.getElementById('pod-otp-input').value.trim();
+      const receiverAck = document.getElementById('pod-recipient-ack').value.trim();
+      const isCod = s.paymentMethod === 'COD' && Number(s.codAmount) > 0;
+      const codChecked = document.getElementById('pod-cod-collected-check').checked;
+      if (!/^\d{6}$/.test(otp) || otp !== TEST_DELIVERY_OTP) {
+        showToast('Incorrect demo OTP. For testing only, use the code shown in the TEST MODE notice.', 'error');
+        return;
+      }
+      if (!receiverAck) {
+        showToast('Enter receiver name / relationship confirmation.', 'error');
+        return;
+      }
+      if (isCod && !codChecked) {
+        showToast('Confirm that the exact COD amount was collected before completing delivery.', 'error');
+        return;
+      }
+      if (!navigator.onLine) {
+        showToast('Internet connection required to complete delivery.', 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('pod-submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verifying demo OTP...';
+      const nowIso = new Date().toISOString();
+      const shipmentRef = doc(db, 'shipments', s.awbNumber);
+      const eventRef = doc(collection(db, 'shipmentEvents'));
+      const codRef = isCod ? doc(collection(db, 'codCollections')) : null;
+      try {
+        await runTransaction(db, async (tx) => {
+          const fresh = await tx.get(shipmentRef);
+          if (!fresh.exists()) throw new Error('Parcel record not found.');
+          const live = fresh.data();
+          if (live.assignedDeliveryPartnerUid !== currentUser.uid) throw new Error('Parcel assignment changed. Delivery blocked.');
+          if (live.shipmentStatus !== 'OUT_FOR_DELIVERY') throw new Error('Parcel is no longer Out for Delivery. Refresh and check status.');
+          tx.update(shipmentRef, {
+            shipmentStatus: 'DELIVERED',
+            currentStatusLabel: 'Delivered (TEST MODE)',
+            deliveredAt: serverTimestamp(),
+            deliveredAtIso: nowIso,
+            deliveryOtpVerified: true,
+            deliveryOtpVerificationMode: 'TEST_MODE_DEMO_CODE',
+            deliveryOtpEmailSent: false,
+            proofOfDelivery: {
+              receiverNameOrRelation: receiverAck,
+              signatureCaptured: hasSignatureInk(),
+              verifiedByPartnerUid: currentUser.uid,
+              verifiedAtIso: nowIso
+            },
+            updatedAt: serverTimestamp(),
+            updatedAtIso: nowIso
+          });
+          tx.set(eventRef, {
+            shipmentId: live.shipmentId || s.shipmentId,
+            awbNumber: s.awbNumber,
+            status: 'DELIVERED',
+            statusLabel: 'Delivered — Demo OTP Verified (TEST MODE)',
+            location: live.destination?.city || s.destination?.city || 'Delivery Area',
+            eventTimestamp: serverTimestamp(),
+            eventTimestampIso: nowIso,
+            updatedBy: currentUser.uid,
+            eventType: 'PARTNER_DELIVERY_COMPLETED_TEST_MODE',
+            verificationMode: 'TEST_MODE',
+            publicVisibility: true
+          });
+          if (isCod && codRef) {
+            tx.set(codRef, {
+              awbNumber: s.awbNumber,
+              shipmentId: live.shipmentId || s.shipmentId,
+              partnerUid: currentUser.uid,
+              hubId: partnerProfile?.assignedHubId || null,
+              collectedAmount: Number(live.codAmount ?? s.codAmount),
+              settlementStatus: 'COLLECTED_PENDING_SETTLEMENT',
+              collectedAt: serverTimestamp(),
+              collectedAtIso: nowIso,
+              verificationMode: 'TEST_MODE'
+            });
+          }
+        });
+        closeDeliveryPodModal();
+        showToast(`AWB ${s.awbNumber} delivered in TEST MODE. No email OTP was sent.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Delivery verification failed.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Verify OTP & Confirm Delivery';
+      }
+    };
+
+    // ==================== FAILED DELIVERY ATTEMPT & HUB RETURN ====================
+    window.openFailedAttemptModal = async (awb) => {
+      const s = assignedShipments.find(item => item.awbNumber === awb);
+      if (!s || s.assignedDeliveryPartnerUid !== currentUser.uid) return;
+      if (!partnerProfile?.onDuty) { showToast('Start your duty shift before recording an attempt.', 'error'); return; }
+      if (s.shipmentStatus !== 'OUT_FOR_DELIVERY') { showToast('Only an Out for Delivery parcel can have a failed attempt.', 'error'); return; }
+      activeFailShipment = s;
+
+      // Count prior attempts
+      let attemptCount = 1;
+      try {
+        const q = query(collection(db, 'deliveryAttempts'), where('awbNumber', '==', awb));
+        const snap = await getDocs(q);
+        attemptCount = snap.size + 1;
+      } catch (_) {}
+
+      document.getElementById('fail-awb').textContent = awb;
+      document.getElementById('fail-attempt-num').textContent = attemptCount;
+      document.getElementById('fail-remarks').value = '';
+      document.getElementById('failed-attempt-modal').classList.remove('hidden');
+    };
+
+    window.closeFailedAttemptModal = () => {
+      document.getElementById('failed-attempt-modal').classList.add('hidden');
+      activeFailShipment = null;
+    };
+
+    window.submitFailedDeliveryAttempt = async () => {
+      if (!activeFailShipment) return;
+      const s = activeFailShipment;
+      if (!partnerProfile?.onDuty || s.assignedDeliveryPartnerUid !== currentUser?.uid) { showToast('Duty or parcel authorization check failed.', 'error'); return; }
+      const reason = document.getElementById('fail-reason-select').value;
+      const remarks = document.getElementById('fail-remarks').value.trim();
+      const attemptNum = Number(document.getElementById('fail-attempt-num').textContent) || 1;
+      const captureGeo = document.getElementById('fail-capture-geo').checked;
+      const nowIso = new Date().toISOString();
+
+      let geoCoords = null;
+      if (captureGeo && navigator.geolocation) {
+        try {
+          const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 4000 }));
+          geoCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        } catch (_) {}
+      }
+
+      try {
+        await addDoc(collection(db, 'deliveryAttempts'), {
+          awbNumber: s.awbNumber,
+          shipmentId: s.shipmentId,
+          partnerUid: currentUser.uid,
+          attemptTimestamp: serverTimestamp(),
+          attemptTimestampIso: nowIso,
+          reason,
+          notes: remarks || null,
+          authorizedLocation: geoCoords,
+          attemptNumber: attemptNum
+        });
+
+        await updateDoc(doc(db, 'shipments', s.awbNumber), {
+          shipmentStatus: 'DELIVERY_ATTEMPT_FAILED',
+          currentStatusLabel: `Delivery Attempt Failed (${reason})`,
+          updatedAt: serverTimestamp(),
+          updatedAtIso: nowIso
+        });
+
+        await addDoc(collection(db, 'shipmentEvents'), {
+          shipmentId: s.shipmentId,
+          awbNumber: s.awbNumber,
+          status: 'DELIVERY_ATTEMPT_FAILED',
+          statusLabel: `Delivery Attempt #${attemptNum} Failed: ${reason}`,
+          location: s.destination?.city || 'Delivery Area',
+          eventTimestamp: serverTimestamp(),
+          eventTimestampIso: nowIso,
+          updatedBy: currentUser.uid,
+          eventType: 'PARTNER_FAILED_ATTEMPT',
+          publicVisibility: true
+        });
+
+        // Notify Customer by email
+        await addDoc(collection(db, 'notifications'), {
+          type: 'DELIVERY_FAILED',
+          awbNumber: s.awbNumber,
+          shipmentId: s.shipmentId,
+          receiverEmail: s.receiver?.email || null,
+          reason,
+          attemptNumber: attemptNum,
+          status: 'QUEUED_FOR_BACKEND',
+          createdAt: serverTimestamp(),
+          createdAtIso: nowIso
+        });
+
+        closeFailedAttemptModal();
+        showToast(`Failed attempt #${attemptNum} logged. Email notification remains pending Hub/backend setup.`, 'info');
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to log delivery attempt.', 'error');
+      }
+    };
+
+    window.markReturnToHub = async (awb) => {
+      const s = assignedShipments.find(item => item.awbNumber === awb);
+      if (!s || s.assignedDeliveryPartnerUid !== currentUser.uid) return;
+      if (!partnerProfile?.onDuty) { showToast('Start your duty shift before returning a parcel.', 'error'); return; }
+      if (s.shipmentStatus !== 'DELIVERY_ATTEMPT_FAILED') { showToast('Record a failed delivery attempt before returning this parcel.', 'error'); return; }
+      if (!confirm(`Return parcel ${awb} to Hub ${partnerProfile.assignedHubId}?`)) return;
+
+      const nowIso = new Date().toISOString();
+      try {
+        await updateDoc(doc(db, 'shipments', awb), {
+          shipmentStatus: 'RETURN_TO_ORIGIN',
+          currentStatusLabel: `Returned to Hub (${partnerProfile.assignedHubId})`,
+          updatedAt: serverTimestamp(),
+          updatedAtIso: nowIso
+        });
+
+        await addDoc(collection(db, 'shipmentEvents'), {
+          shipmentId: s.shipmentId,
+          awbNumber: awb,
+          status: 'RETURN_TO_ORIGIN',
+          statusLabel: `Returned to Hub (${partnerProfile.assignedHubId})`,
+          location: `Hub ${partnerProfile.assignedHubId}`,
+          eventTimestamp: serverTimestamp(),
+          eventTimestampIso: nowIso,
+          updatedBy: currentUser.uid,
+          eventType: 'PARTNER_HUB_RETURN',
+          publicVisibility: true
+        });
+
+        showToast(`Parcel ${awb} marked for Hub Return.`, 'info');
+      } catch (err) {
+        showToast('Unable to log Hub return.', 'error');
+      }
+    };
+
+    // ==================== COD & CASH SETTLEMENT ====================
+    function renderCodAndSettlements() {
+      const totalCollected = codCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const totalConfirmedSettled = cashSettlements
+        .filter(st => st.confirmationStatus === 'CONFIRMED')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const totalPendingSubmitted = cashSettlements
+        .filter(st => st.confirmationStatus === 'PENDING_HUB_CONFIRMATION')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const pendingBalance = Math.max(0, totalCollected - totalConfirmedSettled - totalPendingSubmitted);
+
+      document.getElementById('cod-pending-amount').textContent = `₹${pendingBalance}`;
+      document.getElementById('cod-total-collected').textContent = `₹${totalCollected}`;
+      document.getElementById('cod-total-settled').textContent = `₹${totalConfirmedSettled}`;
+
+      const colList = document.getElementById('cod-collections-list');
+      if (codCollections.length > 0) {
+        colList.innerHTML = codCollections.map(c => `
+          <div class="py-2.5 flex items-center justify-between">
+            <div>
+              <span class="font-mono font-bold text-navy-900">${escapeHtml(c.awbNumber)}</span>
+              <span class="text-[11px] text-slate-400 block">${c.collectedAtIso ? new Date(c.collectedAtIso).toLocaleString('en-IN') : ''}</span>
+            </div>
+            <div class="text-right">
+              <span class="font-mono font-extrabold text-emerald-700">₹${c.collectedAmount}</span>
+              <span class="block text-[10px] font-bold text-slate-500">${escapeHtml(c.settlementStatus)}</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const setList = document.getElementById('cash-settlements-list');
+      if (cashSettlements.length > 0) {
+        setList.innerHTML = cashSettlements.map(st => `
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="font-mono font-bold text-navy-900">${escapeHtml(st.receiptId || st.id)}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${st.confirmationStatus === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${escapeHtml(st.confirmationStatus)}
+              </span>
+            </div>
+            <div class="flex justify-between text-slate-700">
+              <span>Deposited Amount:</span>
+              <strong class="font-mono">₹${st.settledAmount}</strong>
+            </div>
+            <div class="text-[10px] text-slate-400">Hub Cashier: ${escapeHtml(st.hubCashierUid || '—')}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    window.openCashSettlementModal = () => {
+      const totalCollected = codCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const totalConfirmedSettled = cashSettlements
+        .filter(st => st.confirmationStatus === 'CONFIRMED')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const totalPendingSubmitted = cashSettlements
+        .filter(st => st.confirmationStatus === 'PENDING_HUB_CONFIRMATION')
+        .reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const pendingBalance = Math.max(0, totalCollected - totalConfirmedSettled - totalPendingSubmitted);
+
+      document.getElementById('settle-modal-balance').textContent = `₹${pendingBalance}`;
+      document.getElementById('settle-deposit-amount').value = pendingBalance || '';
+      document.getElementById('cash-settlement-modal').classList.remove('hidden');
+    };
+
+    window.closeCashSettlementModal = () => {
+      document.getElementById('cash-settlement-modal').classList.add('hidden');
+    };
+
+    window.submitHubCashSettlement = async () => {
+      const amt = Number(document.getElementById('settle-deposit-amount').value);
+      if (!amt || amt <= 0) {
+        showToast('Enter a valid INR cash amount.', 'error');
+        return;
+      }
+
+      const totalCollected = codCollections.reduce((sum, c) => sum + (Number(c.collectedAmount) || 0), 0);
+      const totalConfirmedSettled = cashSettlements.filter(st => st.confirmationStatus === 'CONFIRMED').reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const totalPendingSubmitted = cashSettlements.filter(st => st.confirmationStatus === 'PENDING_HUB_CONFIRMATION').reduce((sum, st) => sum + (Number(st.settledAmount) || 0), 0);
+      const pendingBalance = Math.max(0, totalCollected - totalConfirmedSettled - totalPendingSubmitted);
+      if (amt > pendingBalance || pendingBalance <= 0) { showToast('Amount exceeds the currently outstanding COD balance.', 'error'); return; }
+      const receiptId = `STL-${Date.now()}-${currentUser.uid.slice(0, 5).toUpperCase()}`;
+      const nowIso = new Date().toISOString();
+      try {
+        await setDoc(doc(db, 'cashSettlements', receiptId), {
+          receiptId,
+          partnerUid: currentUser.uid,
+          hubId: partnerProfile.assignedHubId,
+          hubCashierUid: null,
+          submittedByPartnerUid: currentUser.uid,
+          settledAmount: amt,
+          confirmationStatus: 'PENDING_HUB_CONFIRMATION', // Requires Hub Manager/Owner confirmation
+          submittedAt: serverTimestamp(),
+          submittedAtIso: nowIso
+        });
+        closeCashSettlementModal();
+        showToast(`Settlement receipt ${receiptId} generated. Awaiting Hub confirmation.`, 'success');
+      } catch (err) {
+        showToast('Failed to submit cash settlement.', 'error');
+      }
+    };
+
+    // ==================== PARTNER ATTENDANCE ====================
+    window.togglePartnerDutyStatus = async () => {
+      if (!currentUser || !partnerProfile) return;
+      const nextDuty = !Boolean(partnerProfile.onDuty);
+      const actionType = nextDuty ? 'DUTY_START' : 'DUTY_END';
+      const nowIso = new Date().toISOString();
+
+      let locationSnapshot = null;
+      if (navigator.geolocation) {
+        try {
+          const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 3500 }));
+          locationSnapshot = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        } catch (_) {}
+      }
+
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid), {
+          'partnerProfile.onDuty': nextDuty,
+          updatedAt: serverTimestamp()
+        });
+
+        await addDoc(collection(db, 'partnerAttendance'), {
+          partnerUid: currentUser.uid,
+          employeeId: partnerProfile.employeeId,
+          hubId: partnerProfile.assignedHubId,
+          actionType,
+          locationSnapshot,
+          timestamp: serverTimestamp(),
+          timestampIso: nowIso
+        });
+
+        partnerProfile.onDuty = nextDuty;
+        updateDutyUI(nextDuty);
+        showToast(nextDuty ? 'Duty shift started (Active).' : 'Duty shift ended (Inactive).', 'success');
+      } catch (err) {
+        showToast('Failed to update attendance status.', 'error');
+      }
+    };
+
+    function updateDutyUI(isOnDuty) {
+      const dot = document.getElementById('header-duty-dot');
+      const label = document.getElementById('header-duty-label');
+      const btn = document.getElementById('dash-duty-toggle-btn');
+      const btnText = document.getElementById('dash-duty-btn-text');
+
+      if (isOnDuty) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+        label.textContent = 'ON DUTY';
+        btn.className = 'px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-sm transition';
+        btnText.textContent = 'End Duty Shift';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        label.textContent = 'OFF DUTY';
+        btn.className = 'px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold inline-flex items-center gap-2 shadow-sm transition';
+        btnText.textContent = 'Start Duty Shift';
+      }
+    }
+
+    function renderAttendanceHistory() {
+      const el = document.getElementById('attendance-history-list');
+      if (!el) return;
+      if (attendanceLogs.length === 0) {
+        el.innerHTML = '<p class="text-slate-400 py-4 text-center">No shift logs recorded yet.</p>';
+        return;
+      }
+      el.innerHTML = attendanceLogs.slice(0, 15).map(a => `
+        <div class="py-2.5 flex items-center justify-between">
+          <span class="font-bold ${a.actionType === 'DUTY_START' ? 'text-emerald-700' : 'text-slate-700'}">
+            ${a.actionType === 'DUTY_START' ? 'Duty Started' : 'Duty Ended'}
+          </span>
+          <span class="font-mono text-[11px] text-slate-500">${a.timestampIso ? new Date(a.timestampIso).toLocaleString('en-IN') : ''}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderPartnerNotifications() {
+      const el = document.getElementById('partner-notifications-list');
+      if (!el) return;
+      if (partnerNotifications.length === 0) {
+        el.innerHTML = '<p class="text-slate-400 py-4 text-center">No operational alerts.</p>';
+        return;
+      }
+      el.innerHTML = partnerNotifications.slice(0, 15).map(n => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <div class="font-bold text-navy-900 text-[11px] uppercase">${escapeHtml(n.type || 'ALERT')}</div>
+          <p class="text-slate-700">${escapeHtml(n.message || '')}</p>
+        </div>
+      `).join('');
+    }
+
+    // ==================== OFFLINE QUEUE SUPPORT ====================
+    function getOfflineQueue() {
+      try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); }
+      catch (_) { return []; }
+    }
+
+    function enqueueOfflineAction(action) {
+      const q = getOfflineQueue();
+      q.push(action);
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+      updateOfflineBanner();
+    }
+
+    function updateOfflineBanner() {
+      const banner = document.getElementById('network-status-banner');
+      const badge = document.getElementById('offline-queue-badge');
+      const q = getOfflineQueue();
+      badge.textContent = `${q.length} Queued`;
+      if (!navigator.onLine || q.length > 0) banner.classList.remove('hidden');
+      else banner.classList.add('hidden');
+    }
+
+    function setupNetworkListeners() {
+      window.addEventListener('offline', updateOfflineBanner);
+      window.addEventListener('online', () => {
+        updateOfflineBanner();
+        syncOfflineQueue();
+      });
+    }
+
+    async function syncOfflineQueue() {
+      if (!navigator.onLine || !currentUser) return;
+      const q = getOfflineQueue();
+      if (q.length === 0) return;
+
+      const remaining = [];
+      for (const item of q) {
+        try {
+          const snap = await getDoc(doc(db, 'shipments', item.awbNumber));
+          if (!snap.exists() || snap.data().assignedDeliveryPartnerUid !== currentUser.uid) {
+            // Reject unauthorized or invalid queued action
+            continue;
+          }
+          // Offline status transitions are intentionally not replayed from this client.
+          // They require a trusted backend transaction that also writes shipmentEvents and OTP notifications.
+        } catch (_) {
+          remaining.push(item);
+        }
+      }
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+      updateOfflineBanner();
+      showToast('Pending offline status actions were not replayed. Please repeat each required action while online.', 'info');
+    }
+
+    // ==================== SIGNATURE PAD & NAVIGATION UTILITIES ====================
+    function initSignaturePad() {
+      const canvas = document.getElementById('pod-signature-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.strokeStyle = '#0B1936';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      let drawing = false;
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * (canvas.width / rect.width),
+          y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+      };
+
+      const start = (e) => { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+      const end = () => { drawing = false; };
+
+      canvas.addEventListener('mousedown', start);
+      canvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    function hasSignatureInk() {
+      const canvas = document.getElementById('pod-signature-canvas');
+      if (!canvas) return false;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) return true;
+      return false;
+    }
+
+    window.clearPodSignature = () => {
+      const canvas = document.getElementById('pod-signature-canvas');
+      if (!canvas) return;
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    window.navigatePartner = (view) => {
+      if (view !== 'scanner') stopMobileScanner();
+      document.querySelectorAll('.pview-section').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`pview-${view}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.pnav-btn').forEach(b => {
+        b.className = b.dataset.pnav === view
+          ? 'pnav-btn px-3.5 py-2 rounded-lg text-xs font-bold bg-brand-600 text-white'
+          : 'pnav-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white';
+      });
+      document.querySelectorAll('.mpnav-btn').forEach(b => {
+        if (b.dataset.pnav === view) {
+          b.classList.remove('text-slate-500', 'font-semibold');
+          b.classList.add('text-brand-600', 'font-bold');
+        } else {
+          b.classList.add('text-slate-500', 'font-semibold');
+          b.classList.remove('text-brand-600', 'font-bold');
+        }
+      });
+      lucide.createIcons();
+    };
+
+    function showOnlyScreen(id) {
+      ['screen-login', 'screen-register', 'screen-account-status', 'partner-approved-workspace'].forEach(s => {
+        document.getElementById(s)?.classList.add('hidden');
+      });
+      document.getElementById(id)?.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-navy-900 text-white border-emerald-500',
+        error: 'bg-rose-950 text-white border-rose-500',
+        info: 'bg-slate-900 text-white border-blue-400'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs font-semibold ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); }, 3800);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
